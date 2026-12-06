@@ -3,4 +3,6 @@ __pycache__
 .vscode
 .spyproject
 .cache
-datasets
+/datasets/
+/results/
+/checkpoints/

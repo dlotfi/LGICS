@@ -1,3 +1,5 @@
 numpy==2.5.5
 Pillow==13.0.0
 tfrecord==1.14.7
+torch==2.14.1
+transformers==4.57.6
