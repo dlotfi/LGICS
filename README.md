@@ -1,6 +1,6 @@
 # Language Guided In-Context Segmentation
 
-This pilot measures whether language can change which visual attributes determine object correspondence. Step 01 builds a fixed CLEVR pilot with oracle instance masks. Step 02 measures a frozen CLIP visual-only baseline on those same pairs.
+This pilot measures whether language can change which visual attributes determine object correspondence. Step 01 builds a fixed CLEVR pilot with oracle instance masks. Step 02 measures a frozen CLIP visual-only baseline on those same pairs. Step 03 compares that baseline with CLAY conditional similarity.
 
 Run the commands from the repository root in an existing `lgics` Conda environment with Python 3.12. The input data, generated results, and pretrained checkpoints are stored under the Git-ignored `datasets/`, `results/`, and `checkpoints/` directories.
 
@@ -79,3 +79,43 @@ conda run -n lgics --no-capture-output python -m evaluation.evaluate_cosine_base
 ```
 
 The full run cached 823 embeddings and scored 2,169 candidates across 300 episodes. Overall mAP was 0.5873 and top-1 hit rate was 46.3%. See `results/clip_baseline/` for the feature cache, score tables, summary, and qualitative preview.
+
+## Step 03 — Run CLAY conditional similarity
+
+[Step specification](docs/plans/STEP_03_CLAY_conditional_similarity.md) · [Implementation plan](docs/plans/STEP_03_CLAY_conditional_similarity_implementation.md)
+
+Step 03 is a CLAY prompt-bank adaptation with training-free, transductive gallery-level alignment. It uses the frozen Step 02 image features and one visual mean from all 723 target candidates. It centers the text tangents before SVD, as in the released code. See the implementation plan for the differences from the paper.
+
+Populate the existing checkpoint cache with the tokenizer files for the Step 02 revision. This command needs network access when those files are absent.
+
+```bash
+conda run -n lgics --no-capture-output python -B - <<'PY'
+from huggingface_hub import hf_hub_download
+from feature_extraction.extract_clip_features import CHECKPOINTS, MODEL_ID, REVISION
+
+for name in ("tokenizer.json", "tokenizer_config.json", "special_tokens_map.json"):
+    print(hf_hub_download(MODEL_ID, name, revision=REVISION, cache_dir=CHECKPOINTS, token=False))
+PY
+```
+
+Run the four-pair smoke test, then score the full pilot. Both runs use the same fixed [prompt banks](text_conditioning/clay_prompts.json), gallery mean, and `results/clay/condition_subspaces.npz` cache.
+
+```bash
+CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 \
+  conda run -n lgics --no-capture-output python -B -m evaluation.evaluate_clay --smoke
+CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 \
+  conda run -n lgics --no-capture-output python -B -m evaluation.evaluate_clay
+```
+
+The score and metric tables, summary, and qualitative comparison are in `results/clay/`. Smoke reports are in `results/clay/smoke/`.
+
+The full run validated 300 episodes and 2,169 candidate scores. All three text subspaces retained 50 directions.
+
+| Condition | CLIP mAP | CLAY mAP | CLIP top-1 | CLAY top-1 | Correct-minus-wrong AP |
+|---|---:|---:|---:|---:|---:|
+| Color | 52.18% | 82.70% | 34.00% | 77.00% | +38.55 pp |
+| Shape | 66.47% | 93.29% | 62.00% | 93.00% | +27.95 pp |
+| Material | 57.54% | 57.62% | 43.00% | 44.00% | +6.97 pp |
+| Overall | 58.73% | 77.87% | 46.33% | 71.33% | +24.49 pp |
+
+The top-ranked object changed across conditions in 82 of 100 pairs. Material mAP moved by +0.08 percentage points over the cosine baseline.
