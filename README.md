@@ -132,3 +132,50 @@ CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=
 ```
 
 Outputs are saved in `results/clay_material_diagnostic/`, with smoke reports in its `smoke/` directory.
+
+## Step 04 — Conditional segmentation
+
+Use the [specification](docs/plans/STEP_04_conditional_in_context_segmentation.md) and [implementation plan](docs/plans/STEP_04_conditional_in_context_segmentation_implementation.md) for the frozen comparison. The run uses the official DINOv3 ViT-L/16 checkpoint supplied in `checkpoints/dinov3_vit16/`.
+
+```bash
+git clone https://github.com/visinf/INSID3.git external/insid3
+git -C external/insid3 checkout 0c165a10cf52ab91f335883d06260de86854adbe
+git clone https://github.com/facebookresearch/dinov3.git external/dinov3
+git -C external/dinov3 checkout 6876159a11b4df116f30f667f8c9888617df0751
+conda run -n lgics --no-capture-output python -m pip install 'torchvision==0.29.1+cu126' \
+  --index-url https://download.pytorch.org/whl/cu126
+conda run -n lgics --no-capture-output python -m pip install 'scikit-learn==1.8.0'
+conda run -n lgics python -m pip check
+```
+
+```bash
+conda run -n lgics --no-capture-output python -B -m data_preparation.prepare_segmentation_dev
+conda run -n lgics --no-capture-output python -B -m data_preparation.segmentation_inputs
+export CUDA_DEVICE_ORDER=PCI_BUS_ID OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 HF_HUB_OFFLINE=1
+for split in smoke dev; do
+  CUDA_VISIBLE_DEVICES=1 conda run -n lgics --no-capture-output python -B \
+    -m region_discovery.discover_dinov3_clusters --split "$split"
+  CUDA_VISIBLE_DEVICES=1 conda run -n lgics --no-capture-output python -B \
+    -m feature_extraction.extract_cluster_clip_features --split "$split"
+  CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+    -m evaluation.evaluate_conditional_segmentation score --split "$split"
+done
+CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+  -m evaluation.evaluate_conditional_segmentation calibrate
+for stage in predict report; do
+  CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+    -m evaluation.evaluate_conditional_segmentation "$stage" --split dev
+done
+CUDA_VISIBLE_DEVICES=1 conda run -n lgics --no-capture-output python -B \
+  -m region_discovery.discover_dinov3_clusters --split evaluation
+CUDA_VISIBLE_DEVICES=1 conda run -n lgics --no-capture-output python -B \
+  -m feature_extraction.extract_cluster_clip_features --split evaluation
+for stage in score predict report; do
+  CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+    -m evaluation.evaluate_conditional_segmentation "$stage" --split evaluation
+done
+```
+
+Artifacts are in `results/conditional_segmentation/`. The `report.zip` contains the summary, metrics, cluster scores, thresholds and preview. The split directories hold the full feature caches, partitions and prediction masks.
+
+Development selected thresholds of 0.88 for cosine and 0.32 for CLAY. On the 300 evaluation episodes, mean pixel AP was 22.89% for cosine and 52.56% for CLAY. The paired gain was 29.68 percentage points with a 95% bootstrap interval of 26.65 to 32.71 points. Evaluation foreground IoU was 8.48% for cosine and 33.54% for CLAY, with an oracle cluster-union IoU ceiling of 65.86%.
