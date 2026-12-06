@@ -119,3 +119,16 @@ The full run validated 300 episodes and 2,169 candidate scores. All three text s
 | Overall | 58.73% | 77.87% | 46.33% | 71.33% | +24.49 pp |
 
 The top-ranked object changed across conditions in 82 of 100 pairs. Material mAP moved by +0.08 percentage points over the cosine baseline.
+
+## Step 03B — Material prompt-bank diagnostic
+
+This post-hoc diagnostic compares the fixed Step 03 substance-name prompts with a single frozen bank of surface-appearance prompts. It reuses the saved visual embeddings and full-gallery mean. The [specification](docs/plans/STEP_03B_material_prompt_diagnostic.md) and [implementation plan](docs/plans/STEP_03B_material_prompt_diagnostic_implementation.md) describe the comparison.
+
+```bash
+CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 \
+  conda run -n lgics --no-capture-output python -B -m evaluation.evaluate_material_prompt_diagnostic --smoke
+CUDA_VISIBLE_DEVICES='' HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 \
+  conda run -n lgics --no-capture-output python -B -m evaluation.evaluate_material_prompt_diagnostic
+```
+
+Outputs are saved in `results/clay_material_diagnostic/`, with smoke reports in its `smoke/` directory.
