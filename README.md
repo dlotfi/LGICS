@@ -179,3 +179,13 @@ done
 Artifacts are in `results/conditional_segmentation/`. The `report.zip` contains the summary, metrics, cluster scores, thresholds and preview. The split directories hold the full feature caches, partitions and prediction masks.
 
 Development selected thresholds of 0.88 for cosine and 0.32 for CLAY. On the 300 evaluation episodes, mean pixel AP was 22.89% for cosine and 52.56% for CLAY. The paired gain was 29.68 percentage points with a 95% bootstrap interval of 26.65 to 32.71 points. Evaluation foreground IoU was 8.48% for cosine and 33.54% for CLAY, with an oracle cluster-union IoU ceiling of 65.86%.
+
+### Step 04 — Qualitative gallery and diagnostics
+
+Generate the [retrospective qualitative report](docs/plans/STEP_04_qualitative_visualization.md) from the saved evaluation masks, metrics and region partitions:
+
+```bash
+CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B -m visualization.step04_qualitative
+```
+
+The command writes the contour-only gallery, selected figures, per-episode and per-pair diagnostic tables, and summary under `results/conditional_segmentation/qualitative/`, and packages them in `results/conditional_segmentation/step04_qualitative_report.zip`. It does not run model inference or alter the saved predictions.
