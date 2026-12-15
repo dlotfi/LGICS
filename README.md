@@ -189,3 +189,16 @@ CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B -m visu
 ```
 
 The command writes the contour-only gallery, selected figures, per-episode and per-pair diagnostic tables, and summary under `results/conditional_segmentation/qualitative/`, and packages them in `results/conditional_segmentation/step04_qualitative_report.zip`. It does not run model inference or alter the saved predictions.
+
+## Step 05 — Instruction switching
+
+The [Step 05 specification](docs/plans/STEP_05_instruction_switching_analysis.md) evaluates cluster ranking, selection, and directional switching on the saved Step 04 partitions, scores, and thresholds. The smoke run uses the first four evaluation pairs with scores from the full evaluation gallery.
+
+```bash
+CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+  -m evaluation.evaluate_instruction_switching --smoke
+CUDA_VISIBLE_DEVICES='' conda run -n lgics --no-capture-output python -B \
+  -m evaluation.evaluate_instruction_switching
+```
+
+Open `results/instruction_switching/report.md` for the results, `summary.json` for denominators and validation, and `qualitative/index.html` for all 100 pairs. The same directory holds the frozen prediction ledger and masks, CSV tables, heatmaps, and `preview.png`. The compressed `report.zip` contains these report files and the complete gallery. Smoke outputs and their archive are in `results/instruction_switching/smoke/`.
